@@ -94,6 +94,34 @@ void main() {
     });
   });
 
+  group('clue description', () {
+    List<List<Cell>> row(int hiddenRun) => [
+          [
+            Cell(value: false, shown: true, clue: 1),
+            for (int k = 0; k < hiddenRun; k++) Cell(value: false, shown: false),
+            Cell(value: false, shown: true, clue: 2),
+          ]
+        ];
+
+    test('encodes hidden runs like mosaic.c', () {
+      expect(Board.encodeClues(row(25)), '1y2');
+      expect(Board.encodeClues(row(26)), '1z2');
+      expect(Board.encodeClues(row(27)), '1za2');
+      expect(Board.encodeClues(row(28)), '1zb2');
+      expect(Board.encodeClues(row(53)), '1zza2');
+    });
+
+    test('long hidden runs survive save and load', () {
+      for (final run in [25, 26, 27, 28, 53]) {
+        final loaded = Board.fromString('1;${run + 2};${Board.encodeClues(row(run))};;');
+        final last = loaded.cells[0][run + 1];
+        expect(last.shown, isTrue, reason: 'run $run');
+        expect(last.clue, 2, reason: 'run $run');
+        expect(loaded.cells[0].where((c) => c.shown).length, 2, reason: 'run $run');
+      }
+    });
+  });
+
   group("board generation", () {
     test("Board should be complete and empty", () {
       final sizes = [[3, 3], [8, 8], [25, 25], [100, 100], [50, 10]];

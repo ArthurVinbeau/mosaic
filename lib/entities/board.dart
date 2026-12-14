@@ -136,39 +136,44 @@ class Board {
   }
 
   String newGameDesc({StreamSink<BoardGenerationStep>? debugStreamSink}) {
+    cells = _genV7(debugStreamSink);
+
+    // uncompressed string generation omitted
+
+    final compressed = encodeClues(cells);
+    logger.d("Compressed description : $compressed");
+
+    _gameDesc = compressed;
+
+    return compressed;
+  }
+
+  static String encodeClues(List<List<Cell>> cells) {
     String compressed = "";
     int baseSpace = 'a'.codeUnitAt(0) - 1;
     int maxSpace = 'z'.codeUnitAt(0);
     int spaceCount = baseSpace;
 
-    cells = _genV7(debugStreamSink);
-
-    // uncompressed string generation omitted
-
-    for (int i = 0; i < height; i++) {
-      for (int j = 0; j < width; j++) {
-        if (cells[i][j].shown) {
+    for (final row in cells) {
+      for (final cell in row) {
+        if (cell.shown) {
           if (spaceCount > baseSpace) {
             compressed += String.fromCharCode(spaceCount);
             spaceCount = baseSpace;
           }
-          compressed += cells[i][j].clue.toString();
+          compressed += cell.clue.toString();
         } else {
-          if (spaceCount < maxSpace) {
-            spaceCount++;
-          } else {
+          if (spaceCount == maxSpace) {
             compressed += String.fromCharCode(spaceCount);
             spaceCount = baseSpace;
           }
+          spaceCount++;
         }
       }
     }
     if (spaceCount > baseSpace) {
       compressed += String.fromCharCode(spaceCount);
     }
-    logger.d("Compressed description : $compressed");
-
-    _gameDesc = compressed;
 
     return compressed;
   }
