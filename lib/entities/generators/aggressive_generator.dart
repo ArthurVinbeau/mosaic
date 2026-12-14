@@ -34,12 +34,24 @@ class GeneratedBoard {
 
 PreparedBoard prepareBoard(int height, int width, Random random) {
   final size = height * width;
-  Derivation? derivation;
-  while (derivation == null) {
-    final values = List.generate(size, (_) => random.nextBool());
+  final values = List.generate(size, (_) => random.nextBool());
+  late Derivation derivation;
+  while (true) {
     final clues = Derivation.computeClues(height, width, values);
     final order = List.generate(size, (k) => k)..shuffle(random);
-    derivation = Derivation.solve(height, width, values, clues, List.filled(size, true), order);
+    derivation = Derivation.solveAsFarAsPossible(height, width, values, clues, List.filled(size, true), order);
+    if (derivation.isComplete) break;
+
+    final redraw = List.filled(size, false);
+    for (int k = 0; k < size; k++) {
+      if (derivation.cellTime[k] != neverFired) continue;
+      for (final x in derivation.neighbourhood(k)) {
+        redraw[x] = true;
+      }
+    }
+    for (int k = 0; k < size; k++) {
+      if (redraw[k]) values[k] = random.nextBool();
+    }
   }
 
   for (int k = 0; k < size; k++) {

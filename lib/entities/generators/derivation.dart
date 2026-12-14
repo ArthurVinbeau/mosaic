@@ -37,6 +37,12 @@ class Derivation {
 
   static Derivation? solve(int height, int width, List<bool> values, List<int> clues, List<bool> shown,
       List<int> queueOrder) {
+    final d = solveAsFarAsPossible(height, width, values, clues, shown, queueOrder);
+    return d.isComplete ? d : null;
+  }
+
+  static Derivation solveAsFarAsPossible(int height, int width, List<bool> values, List<int> clues,
+      List<bool> shown, List<int> queueOrder) {
     final d = Derivation._(height, width, values, clues, List.of(shown));
     final inQueue = List.filled(height * width, false);
     final queue = ListQueue<int>();
@@ -79,8 +85,10 @@ class Derivation {
       }
     }
 
-    return d.cellTime.contains(neverFired) ? null : d;
+    return d;
   }
+
+  bool get isComplete => !cellTime.contains(neverFired);
 
   List<int> neighbourhood(int k) => _neighbours[k];
 

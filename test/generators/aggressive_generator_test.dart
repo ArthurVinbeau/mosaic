@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:mosaic/entities/generators/aggressive_generator.dart';
@@ -6,7 +8,41 @@ import 'package:test/test.dart';
 
 import '../helpers/simple_rule_solver.dart';
 
+void _generateAndCheck(List<Object> args) {
+  final send = args[0] as SendPort;
+  final height = args[1] as int, width = args[2] as int, seed = args[3] as int;
+  final board = generateAggressiveBoard(height, width, Random(seed));
+  send.send(solvesWithSimpleRule(height, width, board.clues, board.shown) && cluesMatchValues(board.toCells()));
+}
+
+Future<bool?> generatesSolvableBoardWithin(Duration budget, int height, int width, int seed) async {
+  final port = ReceivePort();
+  final isolate = await Isolate.spawn(_generateAndCheck, <Object>[port.sendPort, height, width, seed]);
+  try {
+    return await port.first.timeout(budget, onTimeout: () => null) as bool?;
+  } finally {
+    isolate.kill(priority: Isolate.immediate);
+    port.close();
+  }
+}
+
 void main() {
+  test('elongated boards finish quickly and are solvable', () async {
+    for (final s in [
+      [3, 50],
+      [3, 100],
+      [100, 3],
+      [6, 100],
+      [10, 100],
+      [100, 10],
+    ]) {
+      for (int seed = 1; seed <= 3; seed++) {
+        final result = await generatesSolvableBoardWithin(const Duration(seconds: 5), s[0], s[1], seed);
+        expect(result, isTrue, reason: '${s[0]}x${s[1]} seed $seed (null = still running after 5 s)');
+      }
+    }
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   const sizes = [
     [3, 3],
     [3, 4],
