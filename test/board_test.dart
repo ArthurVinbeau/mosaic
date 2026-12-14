@@ -47,23 +47,24 @@ void main() {
 
       final rand = Random();
       int count, empty;
-      List<List<int>> coords = [];
       for (int k = 0; k < boardSize / 2; k++) {
         int n = rand.nextInt(boardSize);
         final cell = board.cells[(n / width).floor()][n % width];
         cell.state = {1: true, 2: false}[rand.nextInt(3)];
-        coords.add([(n / width).floor(), n % width]);
       }
 
-      for (final coord in coords) {
-        final cell = board.cells[coord[0]][coord[1]];
-        empty = count = 0;
-        Board.iterateOnSquare(board.cells, coord[0], coord[1], (Cell cell, i, j) {
-          count += (cell.state ?? false) ? 1 : 0;
-          empty += cell.state == null ? 1 : 0;
-        });
-        cell.error = count > cell.clue || count < cell.clue && empty == 0;
-        cell.complete = empty == 0;
+      for (int i = 0; i < height; i++) {
+        for (int j = 0; j < width; j++) {
+          final cell = board.cells[i][j];
+          if (!cell.shown) continue;
+          empty = count = 0;
+          Board.iterateOnSquare(board.cells, i, j, (Cell cell, i, j) {
+            count += (cell.state ?? false) ? 1 : 0;
+            empty += cell.state == null ? 1 : 0;
+          });
+          cell.error = count > cell.clue || count < cell.clue && empty == 0;
+          cell.complete = empty == 0;
+        }
       }
 
       final str = board.toString();
