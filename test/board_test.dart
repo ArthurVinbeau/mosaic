@@ -6,6 +6,8 @@ import 'package:mosaic/entities/cell.dart';
 import 'package:mosaic/utils/config.dart';
 import 'package:test/test.dart';
 
+import 'helpers/simple_rule_solver.dart';
+
 void main() {
   group("Board save & load", () {
     test("board toString should be valid", () {
@@ -118,6 +120,31 @@ void main() {
         expect(last.shown, isTrue, reason: 'run $run');
         expect(last.clue, 2, reason: 'run $run');
         expect(loaded.cells[0].where((c) => c.shown).length, 2, reason: 'run $run');
+      }
+    });
+  });
+
+  group('legacy generator', () {
+    const legacyImageSeed42 = '1c2b1d2g12g121c2e1212e121d2f1b2121d2';
+
+    test('keeps the image of a seed', () {
+      final board = Board(height: 8, width: 8, seed: 42)..newGameDesc();
+      expect(board.toString().split(';')[3], legacyImageSeed42);
+    });
+
+    test('boards are solvable by the simple rule, including wide ones', () {
+      for (final size in [
+        [8, 8],
+        [10, 20],
+        [8, 12],
+        [20, 10]
+      ]) {
+        for (int seed = 1; seed <= 150; seed++) {
+          final board = Board(height: size[0], width: size[1], seed: seed)..newGameDesc();
+          final reason = '${size[0]}x${size[1]} seed $seed';
+          expect(cluesMatchValues(board.cells), isTrue, reason: reason);
+          expect(cellsSolveWithSimpleRule(board.cells), isTrue, reason: reason);
+        }
       }
     });
   });

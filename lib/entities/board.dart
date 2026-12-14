@@ -311,7 +311,7 @@ class Board {
 
       // remove unused clues
       for (var e in pending) {
-        final cell = list[e.j][e.j];
+        final cell = list[e.i][e.j];
         cell.shown = false;
         debugStreamSink
             ?.add(BoardGenerationStepHide(i: e.i, j: e.j, clue: cell.clue, value: cell.value, type: HideType.newPath));
