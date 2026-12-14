@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:mosaic/entities/cell.dart';
+import 'package:mosaic/entities/generators/aggressive_generator.dart';
 import 'package:mosaic/utils/config.dart';
 
 class Board {
@@ -13,6 +14,11 @@ class Board {
 
   late final Random _rand;
   late final int seed;
+
+  static const int latestGeneratorVersion = 2;
+  static const List<int> generatorVersions = [1, 2];
+
+  final int generatorVersion;
 
   String? _gameDesc;
 
@@ -26,7 +32,12 @@ class Board {
   /// version collision practically impossible during a game session.
   void bumpVersion() => version = (version + 1) & 0x3FFFFFFF;
 
-  Board({this.height = 8, this.width = 8, this.density = 0.5, int? seed}) {
+  Board(
+      {this.height = 8,
+      this.width = 8,
+      this.density = 0.5,
+      int? seed,
+      this.generatorVersion = latestGeneratorVersion}) {
     this.seed = seed ?? Random().nextInt(1 << 32);
     _rand = Random(this.seed);
   }
@@ -37,6 +48,7 @@ class Board {
         density = other.density,
         _rand = other._rand,
         seed = other.seed,
+        generatorVersion = other.generatorVersion,
         _gameDesc = other._gameDesc {
     cells = [];
     for (int i = 0; i < other.height; i++) {
@@ -56,6 +68,20 @@ class Board {
       }
       cells.add(row);
     }
+  }
+
+  String exportSeed() => '$height;$width;$seed;$generatorVersion';
+
+  static Board? fromSeed(String text) {
+    final parts = text.split(';');
+    if (parts.length != 3 && parts.length != 4) return null;
+    final height = int.tryParse(parts[0]);
+    final width = int.tryParse(parts[1]);
+    final seed = int.tryParse(parts[2]);
+    final version = parts.length == 4 ? int.tryParse(parts[3]) : 1;
+    if (height == null || height < 3 || width == null || width < 3 || seed == null || seed < 0) return null;
+    if (version == null || !generatorVersions.contains(version)) return null;
+    return Board(height: height, width: width, seed: seed, generatorVersion: version);
   }
 
   static Board fromString(String str) {
@@ -136,7 +162,9 @@ class Board {
   }
 
   String newGameDesc({StreamSink<BoardGenerationStep>? debugStreamSink}) {
-    cells = _genV7(debugStreamSink);
+    cells = generatorVersion == 1
+        ? _genV7(debugStreamSink)
+        : generateAggressiveBoard(height, width, _rand).toCells();
 
     // uncompressed string generation omitted
 

@@ -66,11 +66,17 @@ class GameBloc extends Bloc<GameEvent, GameState> {
     }
   }
 
-  Future<void> _newGame({required Emitter emit, required int height, required int width, int? seed}) async {
+  Future<void> _newGame(
+      {required Emitter emit,
+      required int height,
+      required int width,
+      int? seed,
+      int generatorVersion = Board.latestGeneratorVersion}) async {
     _timerBloc.add(const TimerReset());
     status = GameStatus.generating;
     emit(GeneratingBoardGameState(height: height, width: width));
-    board = await compute(_generateBoard, Board(height: height, width: width, seed: seed));
+    board = await compute(
+        _generateBoard, Board(height: height, width: width, seed: seed, generatorVersion: generatorVersion));
     status = GameStatus.running;
     validTiles = 0;
     moveManager = MoveManager();
@@ -82,21 +88,18 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   }
 
   void _importGame(ImportGameEvent event, Emitter emit) async {
-    final list = event.seed.split(";");
-    if (list.length != 3) {
+    final imported = Board.fromSeed(event.seed);
+    if (imported == null) {
       emit(ShowInvalidSeedSnackbar());
       return;
     }
 
-    final height = int.tryParse(list[0]);
-    final width = int.tryParse(list[1]);
-    final seed = int.tryParse(list[2]);
-    if (height == null || height < 3 || width == null || width < 3 || seed == null || seed < 0) {
-      emit(ShowInvalidSeedSnackbar());
-      return;
-    }
-
-    await _newGame(emit: emit, height: height, width: width, seed: seed);
+    await _newGame(
+        emit: emit,
+        height: imported.height,
+        width: imported.width,
+        seed: imported.seed,
+        generatorVersion: imported.generatorVersion);
   }
 
   void _showNewGameWidget(ShowNewGameOptionsEvent event, Emitter emit) {
@@ -310,7 +313,7 @@ class GameBloc extends Bloc<GameEvent, GameState> {
   }
 
   void _exportSeed(ExportSeedEvent event, Emitter emit) async {
-    await Clipboard.setData(ClipboardData(text: "${board?.height};${board?.width};${board?.seed}"));
+    await Clipboard.setData(ClipboardData(text: board?.exportSeed() ?? ""));
     emit(ShowCopySnackbar());
   }
 }

@@ -124,11 +124,51 @@ void main() {
     });
   });
 
+  group('seeds', () {
+    test('export includes the generator version', () {
+      expect(Board(height: 8, width: 9, seed: 123).exportSeed(), '8;9;123;2');
+      expect(Board(height: 8, width: 9, seed: 123, generatorVersion: 1).exportSeed(), '8;9;123;1');
+    });
+
+    test('legacy and versioned seeds are parsed', () {
+      final legacy = Board.fromSeed('8;9;123')!;
+      expect([legacy.height, legacy.width, legacy.seed, legacy.generatorVersion], [8, 9, 123, 1]);
+      expect(Board.fromSeed('8;9;123;1')!.generatorVersion, 1);
+      expect(Board.fromSeed('8;9;123;2')!.generatorVersion, 2);
+    });
+
+    test('invalid seeds are rejected', () {
+      for (final s in ['', '8;9', '2;9;123', '8;2;123', '8;9;-1', '8;9;abc;2', '8;9;123;3', '8;9;123;2;5']) {
+        expect(Board.fromSeed(s), isNull, reason: s);
+      }
+    });
+
+    test('version 2 boards survive save and load', () {
+      for (int seed = 1; seed <= 5; seed++) {
+        final board = Board(height: 100, width: 100, seed: seed)..newGameDesc();
+        final loaded = Board.fromString(board.toString());
+        for (int i = 0; i < 100; i++) {
+          for (int j = 0; j < 100; j++) {
+            final a = board.cells[i][j], b = loaded.cells[i][j];
+            expect(b.shown, a.shown, reason: 'seed $seed ($i, $j)');
+            if (a.shown) expect(b.clue, a.clue, reason: 'seed $seed ($i, $j)');
+          }
+        }
+      }
+    });
+
+    test('version 2 is the default and is solvable', () {
+      final board = Board(height: 20, width: 30, seed: 9)..newGameDesc();
+      expect(board.generatorVersion, 2);
+      expect(cellsSolveWithSimpleRule(board.cells), isTrue);
+    });
+  });
+
   group('legacy generator', () {
     const legacyImageSeed42 = '1c2b1d2g12g121c2e1212e121d2f1b2121d2';
 
     test('keeps the image of a seed', () {
-      final board = Board(height: 8, width: 8, seed: 42)..newGameDesc();
+      final board = Board(height: 8, width: 8, seed: 42, generatorVersion: 1)..newGameDesc();
       expect(board.toString().split(';')[3], legacyImageSeed42);
     });
 
@@ -140,7 +180,7 @@ void main() {
         [20, 10]
       ]) {
         for (int seed = 1; seed <= 150; seed++) {
-          final board = Board(height: size[0], width: size[1], seed: seed)..newGameDesc();
+          final board = Board(height: size[0], width: size[1], seed: seed, generatorVersion: 1)..newGameDesc();
           final reason = '${size[0]}x${size[1]} seed $seed';
           expect(cluesMatchValues(board.cells), isTrue, reason: reason);
           expect(cellsSolveWithSimpleRule(board.cells), isTrue, reason: reason);
@@ -157,7 +197,7 @@ void main() {
       final List<BoardGenerationStep> steps = [];
       debugStreamController.stream.listen(steps.add);
       for (var size in sizes) {
-        final board = Board(height: size[0], width: size[1]);
+        final board = Board(height: size[0], width: size[1], generatorVersion: 1);
         board.newGameDesc(debugStreamSink: debugStreamController.sink);
 
         expect(board.height, size[0]);
